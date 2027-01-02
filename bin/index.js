@@ -76,11 +76,17 @@ const commands = {
 		}
 		process.exit(0)
 	},
-	logs: async () => {
+	logs: async (options) => {
+		let args = []
+		if (options.tail) args.push(`-n=${options.tail}`)
+		if (options.since) args.push(`--since=${options.since}`)
+		if (options.follow) args.push(`-f`)
+		if (options.timestamps) args.push(`-t`)
+
 		const globalOpts = await config.global()
 		const projectOpts = await config.project(globalOpts)
 		const opts = Object.assign({}, globalOpts, projectOpts)
-		await ssh.showLogs(opts)
+		await ssh.showLogs(opts, args)
 		process.exit(0)
 	},
 	default: async (options) => {
@@ -139,6 +145,22 @@ program
 
 program
   .command('logs')
+  .option('-f, --follow', 'continually stream logs')
+  .option('-t, --timestamps', 'prepend timestamps to each log line')
+  .option('-n, --tail <number>', 'show the last <number> lines, or "all"', (value) =>{
+    if (!/^([0-9]{1,6}|all)$/.test(value)) {
+      console.error('-n|tail must be a number (0-999999) or "all".')
+      program._exit(1, 'commander.invalidArgument', '-n|tail must be a number (0-999999) or "all".')
+    }
+    return value // Keep as string since 'all' is allowed
+  })
+  .option('--since <value>', 'show lines generated after a specific timestamp or relative duration', (value) =>{
+    if (!/^[0-9A-Za-z:.+-]{1,40}$/.test(value)) {
+      console.error('--since must be 1-40 characters using only letters, numbers, :, ., +, or -.')
+      program._exit(1, 'commander.invalidArgument', '--since must be 1-40 characters using only letters, numbers, :, ., +, or -.')
+    }
+    return value
+  })
   .description('view projects logs')
   .action(commands.logs)
 
